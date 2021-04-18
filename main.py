@@ -26,6 +26,7 @@ def clean_phone(s):
         return s
 
     s = s.translate({ord(i): None for i in "()- "})
+
     if s.startswith("+64"):  # Already good
         fixed = s
         return fixed
