@@ -1,12 +1,10 @@
 import re
-import string
 
 import mysql.connector
 import pickle
-import json
 from datetime import datetime
 
-env = "HOME"
+env = "PROD"
 
 
 def connect_to_db(db_config):
@@ -26,6 +24,9 @@ def clean_phone(s):
         return s
 
     s = s.translate({ord(i): None for i in "()- "})
+
+    if s == "083210":  # Voicemail
+        return s
 
     if s.startswith("+64"):  # Already good
         fixed = s
@@ -101,6 +102,11 @@ def get_address_data(connection, data_config):
         order by DateTStamp
         desc
     """
+    cursor = connection.cursor(dictionary=True)
+    cursor.execute(q)
+
+    # Look for any addresses that are not yet in the table address.
+    # Then process them all (geocode)
 
     return  # FIXME: Not done yet
 
@@ -133,6 +139,9 @@ if __name__ == "__main__":
 
     if "last_run_phone" not in data_config:
         data_config["last_run_phone"] = "2000-01-01 00:00:00"
+
+    if "last_run_address" not in data_config:
+        data_config["last_run_address"] = "2000-01-01 00:00:00"
 
     if env == "PROD":
         db_config["host"] = "192.168.192.30"
