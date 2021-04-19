@@ -18,6 +18,7 @@ def clean_phone(s):
     # 7 digits, no leading 0 - add +649
     # 9 or so digits, leaning 0, replace the leading zero with +64
     fixed = s
+    min_length = 6
     max_length = 12
     if re.search("[a-zA-Z]", s):
         print(f"Not fixing {s} because it contains letters")
@@ -40,16 +41,16 @@ def clean_phone(s):
     if s.startswith("21"):
         s = "+6421" + s
 
-    if len(s) <= 5 or len(s) >= max_length:
-        print(f"Not fixing {s} because it is the wrong length")
-        return s
-
-    if 5 < len(s) < max_length:
+    if min_length < len(s) < max_length:
         if not s.startswith("+64"):
             if len(s) == 7:
                 fixed = "+649" + s
             if s.startswith("0"):
                 fixed = "+64" + s[1:]
+    else:
+        print(f"Not fixing {s} because it is the wrong length")
+        return s
+
     return fixed
 
 
