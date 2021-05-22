@@ -6,8 +6,6 @@ from datetime import datetime
 import geocoder
 import os
 
-API_KEY = 'REMOVED-GOOGLE-API-KEY' # FIXME: Save in config file
-os.environ["GOOGLE_API_KEY"] = API_KEY
 env = "PROD"
 
 
@@ -199,6 +197,7 @@ if __name__ == "__main__":
     data_config["last_run_phone"] = new_max_phone.strftime("%Y-%m-%d %H:%M:%S")
 
     pickle.dump(data_config, open("data_config.pkl", "wb"))
+    os.environ["GOOGLE_API_KEY"] = data_config["API_KEY"]
 
     if connection.is_connected():
         connection.close()
