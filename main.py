@@ -3,7 +3,11 @@ import re
 import mysql.connector
 import pickle
 from datetime import datetime
+import geocoder
+import os
 
+API_KEY = 'REMOVED-GOOGLE-API-KEY' # FIXME: Save in config file
+os.environ["GOOGLE_API_KEY"] = API_KEY
 env = "PROD"
 
 
@@ -92,19 +96,59 @@ def get_phone_data(connection, data_config):
 def get_address_data(connection, data_config):
     last_run = datetime.strptime(data_config["last_run_address"], "%Y-%m-%d %H:%M:%S")
     max_timestamp = last_run
+    keys = ['Address', 'Address2', 'Zip', 'City']
+
     q = f"""select
-                PatNum,
-                HmPhone,
-                WkPhone,
-                WirelessPhone,
-                DateTStamp
+                Address, Address2,City,State,Zip,
+                full_address
         from patient
-        where DateTStamp > '{last_run}'
-        order by DateTStamp
-        desc
-    """
+        where full_address is NULL
+        limit 10  
+    """ # The limit is just for the first run
     cursor = connection.cursor(dictionary=True)
     cursor.execute(q)
+    records = cursor.fetchall()
+    print("Total number of addresses to geocode: ", cursor.rowcount)
+
+    for row in records:
+
+        full_address = " ".join(map(lambda x: str(row.get(x)), keys))
+        if full_address not in d:  # Check if already geocoded
+            g = geocoder.google(full_address, bounds='-36.6692  557,174.425112|37.1338647,175.045425',
+                                components="country:NZ").json
+            if g and g["accuracy"] == "ROOFTOP" and int(g["confidence"]) >= 8:
+                cursor.execute("insert into address (full_address,geocode_results) values (%s,%s)", (full_address, g))
+            d[full_address] = g
+        else:
+            g = d[full_address]
+        if full_address != row["full_address"]:  # Check if new or changed address
+            # if 1 == 1: # Force this to alwasy run for a minute
+            PatNum = row["PatNum"]
+            cursor.execute("UPDATE patient set full_address = %s where PatNum = %s", (full_address, PatNum))
+            if g and g["accuracy"] == "ROOFTOP" and int(g["confidence"]) >= 8:
+                # subpremise = address = address2 = suburb = city = zip = ""
+                # address = g["housenumber"] + " " + g["street"]
+                # We haven't finished recreating the formatted address.  This is close but doesn't handle all units etc.
+                # if 'subpremise' in g:
+                #    address = 'Unit ' + g['subpremise'] + ', ' + address
+                # if "sublocality" in g:
+                #    address2 = g["sublocality"]
+                # formatted_address = address + ', ' + address2 + ' ' + zip+ ', ' + city
+                # print("Patient: {}".format(PatNum))
+                # print("{}|{}".format(full_address,formatted_address))
+                # print(g)
+                postcode = g["postal"]
+                city = g["city"]
+                #            latitude = g["latitude"]
+                #            longitude = g["longitude"]
+                formatted_address = g["formatted_address"]
+                cursor.execute("UPDATE patient set zip = %s, city = %s where PatNum = %s", (postcode, city, PatNum))
+
+            #  cursor.execute("UPDATE patient set address = %s, address2 = %s, zip = %s, city = %s where PatNum = %s", (address, address2, zip, city,PatNum))
+
+    # Address, Address2, Zip, City        cursor.execute("UPDATE patient set full_address = %s where PatNum = %s", (full_address,PatNum))
+
+
 
     # Look for any addresses that are not yet in the table address.
     # Then process them all (geocode)
